@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>随机数生成器 (Vue 3)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet" />
+<script src="https://unpkg.com/vue@3.4.27/dist/vue.global.prod.js"></script>
+<style>
+  /* ========== 主题变量 ========== */
+  :root {
+    --result-font-size: 14px;
+    --bg: #f5f7f6;
+    --panel: #ffffff;
+    --panel-border: #e3e8e5;
+    --text: #1f2937;
+    --text-muted: #6b7280;
+    --input-bg: #ffffff;
+    --input-border: #d1d8d4;
+    --input-focus: #0d9488;
+    --accent: #0d9488;
+    --accent-hover: #0f766e;
+    --accent-text: #ffffff;
+    --secondary-bg: #ffffff;
+    --secondary-border: #d1d8d4;
+    --secondary-hover: #f3f4f6;
+    --result-bg: #fafafa;
+    --result-border: #e3e8e5;
+    --tag-bg: #f0fdfa;
+    --tag-text: #0f766e;
+    --shadow: 0 1px 2px rgba(0,0,0,0.04), 0 1px 3px rgba(0,0,0,0.06);
+  }
+  [data-theme="dark"] {
+    --bg: #0f1419;
+    --panel: #1a2027;
+    --panel-border: #2d3742;
+    --text: #e5e7eb;
+    --text-muted: #9ca3af;
+    --input-bg: #0f1419;
+    --input-border: #374151;
+    --input-focus: #14b8a6;
+    --accent: #14b8a6;
+    --accent-hover: #2dd4bf;
+    --accent-text: #0f1419;
+    --secondary-bg: #1a2027;
+    --secondary-border: #374151;
+    --secondary-hover: #2d3742;
+    --result-bg: #0f1419;
+    --result-border: #2d3742;
+    --tag-bg: #134e4a;
+    --tag-text: #5eead4;
+    --shadow: 0 1px 2px rgba(0,0,0,0.4), 0 1px 3px rgba(0,0,0,0.5);
+  }
+
+  /* ========== 基础样式 ========== */
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Source Code Pro", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    transition: background 0.2s, color 0.2s;
+    min-height: 100vh;
+  }
+  .page { max-width: 960px; margin: 0 auto; padding: 32px 20px 60px; }
+  .page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 24px;
+  }
+  h1 {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 600;
+  }
+  .theme-toggle {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 1px solid var(--panel-border);
+    background: var(--panel);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text);
+    transition: all 0.15s;
+  }
+  .theme-toggle:hover {
+    background: var(--secondary-hover);
+    transform: scale(1.05);
+  }
+  .theme-toggle svg { width: 20px; height: 20px; }
+  .sun-icon { display: none; }
+  .moon-icon { display: block; }
+  [data-theme="dark"] .sun-icon { display: block; }
+  [data-theme="dark"] .moon-icon { display: none; }
+
+  /* ========== 面板 ========== */
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 12px;
+    padding: 24px;
+    box-shadow: var(--shadow);
+    margin-bottom: 16px;
+  }
+
+  /* ========== 参数行 ========== */
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    align-items: center;
+    margin-bottom: 16px;
+  }
+  .row:last-child { margin-bottom: 0; }
+  .row + .row { padding-top: 16px; border-top: 1px solid var(--panel-border); }
+
+  .field {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+  }
+  .field-grow { flex: 1; min-width: 220px; }
+  .field-label {
+    color: var(--text-muted);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  /* ========== 单选组 ========== */
+  .segmented {
+    display: inline-flex;
+    border: 1px solid var(--input-border);
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--input-bg);
+  }
+  .segmented input { display: none; }
+  .segmented label {
+    padding: 6px 14px;
+    cursor: pointer;
+    color: var(--text-muted);
+    font-size: 14px;
+    transition: all 0.15s;
+    border-right: 1px solid var(--input-border);
+    user-select: none;
+  }
+  .segmented label:last-child { border-right: none; }
+  .segmented input:checked + label {
+    background: var(--accent);
+    color: var(--accent-text);
+    font-weight: 500;
+  }
+  .segmented label:hover {
+    background: var(--secondary-hover);
+  }
+  .segmented input:checked + label:hover {
+    background: var(--accent-hover);
+  }
+
+  /* ========== 输入框 ========== */
+  .input {
+    height: 36px;
+    padding: 0 12px;
+    border: 1px solid var(--input-border);
+    border-radius: 8px;
+    background: var(--input-bg);
+    color: var(--text);
+    font-size: 14px;
+    width: 130px;
+    transition: border-color 0.15s, box-shadow 0.15s;
+    font-family: inherit;
+  }
+  .input:focus {
+    outline: none;
+    border-color: var(--input-focus);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
+  }
+  .input:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .input-wide { width: 180px; }
+
+  /* ========== 滑块 ========== */
+  .range {
+    flex: 1;
+    height: 4px;
+    -webkit-appearance: none;
+    appearance: none;
+    background: var(--input-border);
+    border-radius: 2px;
+    outline: none;
+    cursor: pointer;
+  }
+  .range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    border: 2px solid var(--panel);
+    box-shadow: 0 0 0 1px var(--accent);
+    transition: transform 0.1s;
+  }
+  .range::-webkit-slider-thumb:hover { transform: scale(1.15); }
+  .range::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    border: 2px solid var(--panel);
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+  .font-size-value {
+    color: var(--text-muted);
+    font-size: 13px;
+    min-width: 42px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ========== 按钮 ========== */
+  .btn {
+    height: 38px;
+    padding: 0 18px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-family: inherit;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: var(--accent-text);
+    border-color: var(--accent);
+  }
+  .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+  .btn-secondary {
+    background: var(--secondary-bg);
+    color: var(--text);
+    border-color: var(--secondary-border);
+  }
+  .btn-secondary:hover { background: var(--secondary-hover); }
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .btn-group { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  /* ========== 更多参数面板 ========== */
+  .more-panel {
+    background: var(--result-bg);
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 16px;
+    transition: max-height 0.25s, opacity 0.2s, padding 0.2s, margin 0.2s;
+    max-height: 200px;
+    opacity: 1;
+    overflow: hidden;
+  }
+  .more-panel.hidden {
+    max-height: 0;
+    padding: 0 16px;
+    opacity: 0;
+    margin-bottom: 0;
+    border: none;
+  }
+  .more-trigger {
+    background: none;
+    border: none;
+    color: var(--text);
+    cursor: pointer;
+    font-size: 14px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 10px;
+    border-radius: 6px;
+    transition: background 0.15s;
+    font-family: inherit;
+  }
+  .more-trigger:hover { background: var(--secondary-hover); }
+  .more-trigger .arrow {
+    transition: transform 0.2s;
+    display: inline-block;
+  }
+  .more-trigger.open .arrow { transform: rotate(180deg); }
+
+  /* ========== 结果区 ========== */
+  .result-panel { min-height: 180px; }
+  .result-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+  .result-meta-tags {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .tag {
+    background: var(--tag-bg);
+    color: var(--tag-text);
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 12px;
+  }
+  .result-output {
+    background: var(--result-bg);
+    border: 1px solid var(--result-border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    font-family: "Source Code Pro", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: var(--result-font-size);
+    line-height: 1.7;
+    word-break: break-all;
+    white-space: pre-wrap;
+    min-height: 80px;
+    max-height: 400px;
+    overflow-y: auto;
+    color: var(--text);
+    transition: font-size 0.15s;
+  }
+  .result-empty {
+    color: var(--text-muted);
+    font-style: italic;
+    font-family: inherit;
+    font-size: 13px;
+  }
+
+  /* ========== Toast(vue 过渡) ========== */
+  .toast-enter-active, .toast-leave-active {
+    transition: opacity 0.2s, transform 0.2s;
+  }
+  .toast-enter-from, .toast-leave-to {
+    opacity: 0;
+    transform: translateX(-50%) translateY(20px);
+  }
+  .toast {
+    position: fixed;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%) translateY(0);
+    background: var(--text);
+    color: var(--panel);
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-size: 14px;
+    box-shadow: var(--shadow);
+    z-index: 100;
+    pointer-events: none;
+  }
+  .toast.error { background: #dc2626; color: #fff; }
+
+  /* ========== 响应式 ========== */
+  @media (max-width: 600px) {
+    .page { padding: 16px 12px 40px; }
+    .panel { padding: 16px; }
+    .row { gap: 12px; }
+    .input, .input-wide { width: 100%; }
+    .field:not(.field-grow) { width: 100%; justify-content: space-between; }
+    .segmented label { padding: 6px 10px; font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="page">
+    <!-- 头部 -->
+    <div class="page-header">
+      <h1>🎲 随机数生成器</h1>
+      <button class="theme-toggle" @click="toggleTheme" :aria-label="theme === 'dark' ? '切换到浅色' : '切换到深色'">
+        <svg class="moon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+        <svg class="sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="5"/>
+          <line x1="12" y1="1" x2="12" y2="3"/>
+          <line x1="12" y1="21" x2="12" y2="23"/>
+          <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
+          <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+          <line x1="1" y1="12" x2="3" y2="12"/>
+          <line x1="21" y1="12" x2="23" y2="12"/>
+          <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
+          <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- 主面板 -->
+    <div class="panel">
+      <!-- 行 1:核心参数 -->
+      <div class="row">
+        <div class="field">
+          <span class="field-label">数字类型</span>
+          <div class="segmented">
+            <input type="radio" id="v-type-int" value="int" v-model="form.type" />
+            <label for="v-type-int">整数</label>
+            <input type="radio" id="v-type-float" value="float" v-model="form.type" />
+            <label for="v-type-float">浮点数</label>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="field-label">数字唯一</span>
+          <div class="segmented">
+            <input type="radio" id="v-uniq-yes" :value="true" v-model="form.unique" />
+            <label for="v-uniq-yes">唯一</label>
+            <input type="radio" id="v-uniq-no" :value="false" v-model="form.unique" />
+            <label for="v-uniq-no">不唯一</label>
+          </div>
+        </div>
+
+        <div class="field" v-show="form.type === 'float'">
+          <span class="field-label">小数点位数</span>
+          <input type="number" v-model.number="form.decimals" class="input" min="0" max="10" />
+        </div>
+
+        <button class="more-trigger" :class="{ open: moreOpen }" @click="moreOpen = !moreOpen">
+          更多参数
+          <span class="arrow">▾</span>
+        </button>
+      </div>
+
+      <!-- 行 2:更多参数(可折叠) -->
+      <div class="more-panel" :class="{ hidden: !moreOpen }">
+        <div class="row" style="margin-bottom: 0; padding-top: 0; border: none;">
+          <div class="field">
+            <span class="field-label">排序</span>
+            <div class="segmented">
+              <input type="radio" id="v-sort-none" value="none" v-model="form.sort" />
+              <label for="v-sort-none">无序</label>
+              <input type="radio" id="v-sort-asc" value="asc" v-model="form.sort" />
+              <label for="v-sort-asc">升序</label>
+              <input type="radio" id="v-sort-desc" value="desc" v-model="form.sort" />
+              <label for="v-sort-desc">降序</label>
+            </div>
+          </div>
+          <div class="field">
+            <span class="field-label">结果分隔符</span>
+            <input type="text" v-model="form.separator" class="input input-wide" placeholder="默认换行" />
+          </div>
+          <div class="field field-grow">
+            <span class="field-label">字号</span>
+            <input type="range" v-model.number="fontSize" class="range" min="12" max="28" step="1" />
+            <span class="font-size-value">{{ fontSize }}px</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 行 3:生成数量 -->
+      <div class="row">
+        <div class="field">
+          <span class="field-label">生成数量</span>
+          <input type="number" v-model.number="form.count" class="input" min="1" max="100000" @keydown.enter="generate" />
+        </div>
+      </div>
+
+      <!-- 行 4:最小值 -->
+      <div class="row">
+        <div class="field">
+          <span class="field-label">随机数最小值</span>
+          <input type="number" v-model.number="form.min" class="input" @keydown.enter="generate" />
+        </div>
+      </div>
+
+      <!-- 行 5:最大值 -->
+      <div class="row">
+        <div class="field">
+          <span class="field-label">随机数最大值</span>
+          <input type="number" v-model.number="form.max" class="input" @keydown.enter="generate" />
+        </div>
+      </div>
+
+      <!-- 行 6:按钮 -->
+      <div class="row">
+        <div class="btn-group">
+          <button class="btn btn-primary" @click="generate">生成</button>
+          <button class="btn btn-secondary" @click="downloadResult" :disabled="!result.text">下载到文件</button>
+          <button class="btn btn-secondary" @click="copyResult" :disabled="!result.text">复制结果</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 结果面板 -->
+    <div class="panel result-panel">
+      <div class="result-meta">
+        <span>生成结果</span>
+        <div class="result-meta-tags">
+          <span v-for="(t, i) in result.tags" :key="i" class="tag">{{ t }}</span>
+        </div>
+      </div>
+      <div class="result-output">
+        <span v-if="!result.text" class="result-empty">点击"生成"按钮产生随机数...</span>
+        <template v-else>{{ result.text }}</template>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast(Vue 过渡) -->
+  <transition name="toast">
+    <div v-if="toast.visible" class="toast" :class="{ error: toast.isError }">{{ toast.message }}</div>
+  </transition>
+</div>
+
+<script>
+const { createApp, ref, reactive, computed, watch, onMounted } = Vue;
+
+createApp({
+  setup() {
+    // ========== 状态 ==========
+    const STORAGE_KEYS = {
+      theme: 'rng-vue-theme',
+      fontSize: 'rng-vue-font-size',
+      form: 'rng-vue-form',
+    };
+
+    // 表单参数(从 localStorage 恢复,带默认值)
+    const defaultForm = {
+      type: 'float',
+      unique: true,
+      decimals: 4,
+      sort: 'none',
+      separator: '换行',
+      count: 10,
+      min: 0,
+      max: 100,
+    };
+    function loadForm() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.form) || 'null');
+        return saved ? { ...defaultForm, ...saved } : { ...defaultForm };
+      } catch (e) {
+        return { ...defaultForm };
+      }
+    }
+    const form = reactive(loadForm());
+
+    // 结果
+    const result = reactive({
+      text: '',
+      count: 0,
+      tags: [],
+    });
+
+    // 主题
+    function loadTheme() {
+      try {
+        const t = localStorage.getItem(STORAGE_KEYS.theme);
+        if (t === 'light' || t === 'dark') return t;
+      } catch (e) {}
+      return 'dark'; // 默认黑暗
+    }
+    const theme = ref(loadTheme());
+
+    // 字号
+    function loadFontSize() {
+      try {
+        const v = parseInt(localStorage.getItem(STORAGE_KEYS.fontSize), 10);
+        if (Number.isFinite(v) && v >= 10 && v <= 40) return v;
+      } catch (e) {}
+      return 14;
+    }
+    const fontSize = ref(loadFontSize());
+
+    // 更多参数折叠
+    const moreOpen = ref(false);
+
+    // Toast
+    const toast = reactive({ message: '', visible: false, isError: false });
+    let toastTimer = null;
+    function showToast(msg, isError = false) {
+      toast.message = msg;
+      toast.isError = isError;
+      toast.visible = true;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { toast.visible = false; }, 1800);
+    }
+
+    // ========== 主题 / 字号 / 表单持久化 ==========
+    watch(theme, v => {
+      document.documentElement.setAttribute('data-theme', v);
+      try { localStorage.setItem(STORAGE_KEYS.theme, v); } catch (e) {}
+    }, { immediate: true });
+
+    watch(fontSize, v => {
+      const px = Math.max(10, Math.min(40, v || 14));
+      document.documentElement.style.setProperty('--result-font-size', px + 'px');
+      try { localStorage.setItem(STORAGE_KEYS.fontSize, String(px)); } catch (e) {}
+    }, { immediate: true });
+
+    watch(form, v => {
+      try { localStorage.setItem(STORAGE_KEYS.form, JSON.stringify(v)); } catch (e) {}
+    }, { deep: true });
+
+    // ========== 工具函数 ==========
+    function resolveSeparator(s) {
+      if (s == null) return '\n';
+      const t = String(s).trim();
+      if (t === '' || t === '换行' || t === '\\n' || /^newline$/i.test(t)) return '\n';
+      if (t === '空格' || t === ' ' || /^space$/i.test(t)) return ' ';
+      if (t === '制表符' || t === '\\t' || /^tab$/i.test(t)) return '\t';
+      if (t === '逗号' || t === ',') return ',';
+      if (t === '分号' || t === ';') return ';';
+      if (t === '竖线' || t === '|') return '|';
+      return t;
+    }
+
+    function toggleTheme() {
+      theme.value = theme.value === 'dark' ? 'light' : 'dark';
+    }
+
+    // ========== 生成 ==========
+    function generate() {
+      const dec = Math.max(0, Math.min(10, form.decimals || 0));
+      const sep = resolveSeparator(form.separator);
+      const count = form.count;
+      const minVal = form.min;
+      const maxVal = form.max;
+
+      // 校验
+      if (!Number.isFinite(count) || count < 1) return showToast('生成数量必须是 ≥ 1 的整数', true);
+      if (count > 100000) return showToast('生成数量最多 100000', true);
+      if (!Number.isFinite(minVal) || !Number.isFinite(maxVal)) {
+        return showToast('最小值/最大值必须是有效数字', true);
+      }
+      if (minVal > maxVal) return showToast('最小值不能大于最大值', true);
+
+      let numbers = [];
+
+      if (form.type === 'int') {
+        const lo = Math.ceil(minVal);
+        const hi = Math.floor(maxVal);
+        const rangeSize = hi - lo + 1;
+
+        if (form.unique) {
+          if (count > rangeSize) {
+            return showToast(
+              `整数唯一模式下,区间[${lo}, ${hi}]只有 ${rangeSize} 个数,无法生成 ${count} 个`,
+              true
+            );
+          }
+          const pool = [];
+          for (let i = lo; i <= hi; i++) pool.push(i);
+          for (let i = pool.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [pool[i], pool[j]] = [pool[j], pool[i]];
+          }
+          numbers = pool.slice(0, count);
+        } else {
+          for (let i = 0; i < count; i++) {
+            numbers.push(Math.floor(Math.random() * (hi - lo + 1)) + lo);
+          }
+        }
+      } else {
+        if (form.unique) {
+          const seen = new Set();
+          const maxAttempts = count * 50;
+          let attempts = 0;
+          while (numbers.length < count && attempts < maxAttempts) {
+            attempts++;
+            const v = Number((Math.random() * (maxVal - minVal) + minVal).toFixed(dec));
+            const key = v.toFixed(dec);
+            if (!seen.has(key)) { seen.add(key); numbers.push(v); }
+          }
+          if (numbers.length < count) {
+            return showToast(
+              `在当前区间和精度(${dec} 位)下,无法生成 ${count} 个不重复的浮点数,实际生成 ${numbers.length} 个`,
+              true
+            );
+          }
+        } else {
+          for (let i = 0; i < count; i++) {
+            numbers.push(Number((Math.random() * (maxVal - minVal) + minVal).toFixed(dec)));
+          }
+        }
+      }
+
+      // 排序
+      if (form.sort === 'asc') numbers.sort((a, b) => a - b);
+      else if (form.sort === 'desc') numbers.sort((a, b) => b - a);
+
+      // 格式化
+      const formatted = form.type === 'float'
+        ? numbers.map(n => n.toFixed(dec))
+        : numbers.map(n => String(n));
+
+      const text = formatted.join(sep);
+
+      // 更新结果
+      result.text = text;
+      result.count = count;
+      result.tags = [
+        form.type === 'int' ? '整数' : '浮点',
+        `唯一性: ${form.unique ? '是' : '否'}`,
+        form.type === 'float' ? `精度: ${dec} 位` : null,
+        `范围: [${minVal}, ${maxVal}]`,
+        `数量: ${count}`,
+        `排序: ${form.sort === 'asc' ? '升序' : form.sort === 'desc' ? '降序' : '无序'}`,
+      ].filter(Boolean);
+
+      showToast(`已生成 ${count} 个随机数`);
+    }
+
+    // ========== 复制 ==========
+    async function copyResult() {
+      if (!result.text) return;
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(result.text);
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = result.text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+        }
+        showToast(`已复制 ${result.count} 个结果到剪贴板`);
+      } catch (e) {
+        showToast('复制失败,请手动选择复制', true);
+      }
+    }
+
+    // ========== 下载 ==========
+    function downloadResult() {
+      if (!result.text) return;
+      const sep = resolveSeparator(form.separator);
+      const useCsv = sep === ',' || sep === ';' || sep === '|';
+      const ext = useCsv ? 'csv' : 'txt';
+      const mime = useCsv ? 'text/csv;charset=utf-8' : 'text/plain;charset=utf-8';
+      const bom = useCsv ? '\uFEFF' : '';
+      const content = bom + result.text;
+
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const now = new Date();
+      const stamp = `${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}-${String(now.getHours()).padStart(2,'0')}${String(now.getMinutes()).padStart(2,'0')}${String(now.getSeconds()).padStart(2,'0')}`;
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `random-numbers-${stamp}.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast(`已下载为 ${ext.toUpperCase()} 文件`);
+    }
+
+    return {
+      form,
+      result,
+      theme,
+      fontSize,
+      moreOpen,
+      toast,
+      toggleTheme,
+      generate,
+      copyResult,
+      downloadResult,
+    };
+  }
+}).mount('#app');
+</script>
+</body>
+</html>
